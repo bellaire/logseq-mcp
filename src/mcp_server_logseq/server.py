@@ -207,10 +207,10 @@ async def serve(
             return response.json()
         except requests.exceptions.HTTPError as e:
             if response.status_code == 401:
-                raise McpError(ErrorData(INTERNAL_ERROR, "Invalid API token"))
-            raise McpError(ErrorData(INTERNAL_ERROR, f"API request failed: {str(e)}"))
+                raise McpError(ErrorData(code=INTERNAL_ERROR, message="Invalid API token"))
+            raise McpError(ErrorData(code=INTERNAL_ERROR, message=f"API request failed: {str(e)}"))
         except requests.exceptions.RequestException as e:
-            raise McpError(ErrorData(INTERNAL_ERROR, f"Network error: {str(e)}"))
+            raise McpError(ErrorData(code=INTERNAL_ERROR, message=f"Network error: {str(e)}"))
 
     @server.list_tools()
     async def list_tools() -> list[Tool]:
@@ -394,13 +394,19 @@ async def serve(
             ),
         ]
 
-    def format_block_result(result: dict) -> str:
+    def format_block_result(result) -> str:
         """Format block creation result into readable text."""
+        if not isinstance(result, dict):
+            return f"Block created (raw result: {result})"
+        page = result.get('page', {})
+        page_name = page.get('name', 'unknown page') if isinstance(page, dict) else str(page)
+        parent = result.get('parent', {})
+        parent_uuid = parent.get('uuid') if isinstance(parent, dict) else str(parent) if parent else 'None'
         return (
-            f"Created block in {result.get('page', {}).get('name', 'unknown page')}\n"
+            f"Created block in {page_name}\n"
             f"UUID: {result.get('uuid')}\n"
             f"Content: {result.get('content')}\n"
-            f"Parent: {result.get('parent', {}).get('uuid') or 'None'}"
+            f"Parent: {parent_uuid}"
         )
 
     def format_page_result(result: dict) -> str:
@@ -584,10 +590,10 @@ async def serve(
                 )]
 
             else:
-                raise McpError(ErrorData(INVALID_PARAMS, f"Unknown tool: {name}"))
+                raise McpError(ErrorData(code=INVALID_PARAMS, message=f"Unknown tool: {name}"))
 
         except ValueError as e:
-            raise McpError(ErrorData(INVALID_PARAMS, str(e)))
+            raise McpError(ErrorData(code=INVALID_PARAMS, message=str(e)))
 
     @server.get_prompt()
     async def get_prompt(name: str, arguments: dict | None) -> GetPromptResult:
@@ -802,7 +808,7 @@ async def serve(
                 )
 
             else:
-                raise McpError(ErrorData(INVALID_PARAMS, f"Unknown prompt: {name}"))
+                raise McpError(ErrorData(code=INVALID_PARAMS, message=f"Unknown prompt: {name}"))
 
         except Exception as e:
             return GetPromptResult(
